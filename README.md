@@ -71,6 +71,25 @@ La API queda en `http://localhost:5271`. La raíz redirige a Swagger UI.
 
 Swagger está disponible en cualquier entorno, no solo en Development. Sin `--launch-profile`, .NET usa el puerto 5000 (`http://localhost:5000/swagger`).
 
+### Ejecutar con Docker (opcional)
+
+El `Dockerfile` compila con `dotnet/sdk:8.0` y ejecuta con `dotnet/aspnet:8.0`, con un usuario sin privilegios. Dentro del contenedor, la API escucha en el puerto 8080.
+
+```bash
+docker build -t prueba-tecnica-api .
+
+docker run --rm -p 8080:8080 \
+  --network prueba-tecnica-backend_default \
+  -e ConnectionStrings__Oracle="User Id=prueba;Password=prueba;Data Source=oracle:1521/FREEPDB1" \
+  -e RabbitMq__Host=rabbitmq \
+  -e Zendesk__UrlBase=http://zendesk:80 \
+  prueba-tecnica-api
+```
+
+El contenedor se une a la red del `docker-compose` del entorno (`prueba-tecnica-backend_default`) y llega a los servicios por su nombre (`oracle`, `rabbitmq`, `zendesk`). Dentro de un contenedor, `localhost` es el propio contenedor, por eso se sobrescriben las tres direcciones. El mock de Zendesk escucha en el puerto 80 dentro de la red; el 8084 es solo el puerto publicado en el equipo.
+
+Con eso, Swagger queda en <http://localhost:8080/swagger>.
+
 ### Configuración
 
 Todo se lee de `src/PruebaTecnica.Api/appsettings.json`, con los valores del entorno de la prueba. Cualquier valor se puede sobrescribir con variables de entorno, usando `__` como separador.
@@ -344,7 +363,6 @@ Los errores de Oracle se traducen en un único `IExceptionHandler` (`Errors/Mane
   - pruebas unitarias de las validaciones de `CrearDatoRequest` y `ActualizarDescripcionRequest`, y del umbral de peso;
   - pruebas del `ProcesadorOutbox` con dobles de `IOutboxRepository`, `IPublicadorRabbitMq` e `IClienteZendesk` (envío, fallo y reintento, dato borrado);
   - pruebas de integración de los endpoints con `WebApplicationFactory` contra el entorno de Docker.
-- **`Dockerfile` para la API.** Sería un build multietapa: `mcr.microsoft.com/dotnet/sdk:8.0` para compilar y `aspnet:8.0` para ejecutar, con las direcciones de Oracle, RabbitMQ y Zendesk por variables de entorno (los nombres de servicio de `docker-compose` en vez de `localhost`).
 - **Paginación profunda.** Si la tabla creciera mucho, la paginación por cursor (*keyset*: "las 20 filas anteriores a esta fecha e ID") evitaría el coste de `OFFSET`, con un índice sobre `(FECHARECEPCION DESC, ID DESC)`.
 - **Varias instancias de la API.** `SP_TOMAR_PENDIENTES` asume un único servicio de envío. Con varias instancias habría que reservar las filas con `SELECT ... FOR UPDATE SKIP LOCKED` para que dos instancias no envíen la misma notificación.
 - **Límite de reintentos.** Hoy se reintenta sin fin. En producción convendría un máximo, con alerta y un estado para revisión manual.

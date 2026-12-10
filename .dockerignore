@@ -1,0 +1,13 @@
+# Solo se necesita el codigo de la API. Esto reduce lo que se envia a Docker y evita
+# copiar binarios compilados en Windows dentro de la imagen.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+.git/
+.gitignore
+tests/
+sql/
+*.md
+Dockerfile
+.dockerignore
