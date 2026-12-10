@@ -124,8 +124,8 @@ Las secciones `RabbitMq`, `Zendesk` y `Notificaciones` se validan al arrancar: s
 |---|---|---|
 | `GET /api/datos?pagina=N` | Página N del listado, de a 20, del más reciente al más antiguo | 200, 400, 500 |
 | `GET /api/datos/{id}` | Un dato por ID | 200, 400, 404, 500 |
-| `POST /api/datos` | Crea un dato. Responde con el ID generado y el encabezado `Location` | 201, 400, 409, 500 |
-| `PATCH /api/datos/{id}` | Cambia solo la descripción | 200, 400, 404, 500 |
+| `POST /api/datos` | Crea un dato. Responde con el ID generado y el encabezado `Location` | 201, 400, 409, 415, 500 |
+| `PATCH /api/datos/{id}` | Cambia solo la descripción | 200, 400, 404, 415, 500 |
 | `DELETE /api/datos/{id}` | Elimina un dato | 204, 400, 404, 500 |
 
 Todos los códigos están declarados en el documento OpenAPI con `[ProducesResponseType]`, y los comentarios XML de controladores, acciones y DTOs aparecen en él. Los errores se devuelven como `ProblemDetails` (RFC 9457).
@@ -358,7 +358,7 @@ La respuesta del `POST` vuelve a leer el registro, así que muestra lo que qued�
 | Validación de entrada, JSON mal formado o campo no permitido en `PATCH` | 400 |
 | Cursor vacío en `SP_OBTENER` u `ORA-20001` (el ID no existe) | 404 |
 | `ORA-00001` (código y secuencia repetidos) | 409 |
-| `POST` sin `Content-Type: application/json` | 415 |
+| `POST` o `PATCH` sin `Content-Type: application/json` | 415 |
 | Cualquier otro error | 500, con un mensaje genérico |
 
 Los errores de Oracle se traducen en un único `IExceptionHandler` (`Errors/ManejadorExcepciones.cs`). En un 500, el cliente recibe un texto genérico y el detalle queda solo en el log.

@@ -87,11 +87,13 @@ public sealed class DatosController(
     /// <response code="201">El dato creado, con su ID.</response>
     /// <response code="400">Algun campo falta o no es valido.</response>
     /// <response code="409">Ya existe un dato con el mismo codigo y la misma secuencia.</response>
+    /// <response code="415">El cuerpo no se envio como application/json.</response>
     /// <response code="500">Error inesperado.</response>
     [HttpPost]
     [ProducesResponseType<DatoResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status415UnsupportedMediaType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<DatoResponse>> Crear(
         [FromBody] CrearDatoRequest peticion, CancellationToken ct)
@@ -122,11 +124,13 @@ public sealed class DatosController(
     /// <response code="200">El dato con la descripcion actualizada.</response>
     /// <response code="400">Falta la descripcion, es demasiado larga o el cuerpo trae otros campos.</response>
     /// <response code="404">No existe un dato con ese ID.</response>
+    /// <response code="415">El cuerpo no se envio como application/json.</response>
     /// <response code="500">Error inesperado.</response>
     [HttpPatch("{id}")]
     [ProducesResponseType<DatoResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status415UnsupportedMediaType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<DatoResponse>> ActualizarDescripcion(
         long id, [FromBody] ActualizarDescripcionRequest peticion, CancellationToken ct)
