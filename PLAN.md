@@ -48,7 +48,7 @@ README.md                    entregable (fase 7)
 | 0 | Repositorio, solución, proyectos y plan | — | Hecha |
 | 1 | Diagnóstico y corrección de `SP_LISTAR`, con mediciones antes y después | 2 | Hecha |
 | 2 | `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` | 3, 8 | Hecha |
-| 3 | API: CRUD, paginación, actualización restringida, validaciones, códigos HTTP y ProblemDetails | 1, 3, 4, 8, 9 | Pendiente |
+| 3 | API: CRUD, paginación, actualización restringida, validaciones, códigos HTTP y ProblemDetails | 1, 3, 4, 8, 9 | Hecha |
 | 4 | Notificación de pesos especiales: outbox, RabbitMQ y Zendesk idempotente por `external_id` | 7 | Pendiente |
 | 5 | Comentarios XML, OpenAPI y Swagger UI con todos los códigos declarados | 5, 6 | Pendiente |
 | 6 | Extras: pruebas y `Dockerfile` | Extras | Pendiente |
@@ -76,7 +76,7 @@ Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 3. Confirmar que el entorno sigue arriba: `docker compose ps` en la carpeta `prueba-tecnica` (los tres servicios en `healthy`).
 
 ### Pendientes inmediatos
-- **Fase 3:** API en .NET: CRUD, listado paginado (20 por página, solo recibe el número de página), actualización restringida a `Descripcion`, validaciones, códigos HTTP y ProblemDetails. Usa `PKG_DATOS` con ODP.NET (ADO.NET). Cadena de conexión y demás datos desde configuración.
+- **Fase 4:** notificación de pesos especiales (`Peso > 100.64`, solo al crear): outbox en Oracle + `BackgroundService` que publica en RabbitMQ (cola `pesos_especiales`, JSON `{"id": N}`, persistente) y crea el ticket en Zendesk, idempotente por `external_id = datos-{id}`. Requiere una tabla de outbox nueva en `sql/`.
 - Repositorio: `https://github.com/maximilianoalejandro/PruebaTecnica` (privado). Push al cerrar cada fase.
 
 ### Forma de trabajo acordada
