@@ -66,5 +66,21 @@ README.md                    entregable (fase 7)
 | Cualquier otro error | 500 (sin detalle interno) |
 Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 
+## Cómo retomar en una sesión nueva
+1. Leer este archivo completo y `INSTRUCCIONES.md` (ruta en "Contexto").
+2. Revisar `git log --oneline` y la tabla de fases para saber dónde quedó el trabajo.
+3. Confirmar que el entorno sigue arriba: `docker compose ps` en la carpeta `prueba-tecnica` (los tres servicios en `healthy`).
+
+### Pendientes inmediatos
+- **GitHub:** el usuario creará un repositorio **privado y vacío** (sin README, `.gitignore` ni licencia) y enviará la URL. Entonces: configurar `origin`, mostrar qué se sube y hacer push. Después, un push al cerrar cada fase.
+- **Fase 1:** preparar `sql/00_diagnostico.sql` para que el usuario lo ejecute en SQL Developer (conexión `PruebaTecnica`). Debe medir el tiempo de recorrer todo el cursor de `SP_LISTAR`, cuántas veces se ejecuta la consulta de `FN_TOTAL_POR_CODIGO` y el plan real con y sin filtro (`DBMS_XPLAN.DISPLAY_CURSOR`). Los resultados son el "antes" del README.
+
+### Forma de trabajo acordada
+- Responder en español y explicar paso a paso: el usuario quiere entender cada pieza para poder defenderla en la entrevista. Viene de SQL Server y .NET; conviene comparar con T-SQL cuando ayude.
+- El usuario maneja Docker él mismo (levantar, detener, `down -v`). Darle los comandos explicados, no ejecutarlos.
+- Las mediciones en la base las ejecuta el usuario en SQL Developer; se le preparan los scripts.
+- Cuando pida un plan o pregunte algo, no ejecutar cambios hasta que confirme.
+- Commit al cerrar cada fase y actualizar este archivo ("Fases" y "Registro de avance").
+
 ## Registro de avance
 - Fase 0: repositorio creado, `global.json` con .NET 8, solución con `PruebaTecnica.Api` (plantilla webapi con controladores y Swashbuckle) y `PruebaTecnica.Tests` (xUnit). Se quitó el ejemplo WeatherForecast.
