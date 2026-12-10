@@ -1,11 +1,16 @@
-﻿using PruebaTecnica.Api.Data;
+using PruebaTecnica.Api.Data;
 using PruebaTecnica.Api.Errors;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// Swagger muestra los comentarios /// del codigo. El XML lo genera la compilacion
+// (GenerateDocumentationFile en el .csproj) y queda junto al ejecutable.
+builder.Services.AddSwaggerGen(opciones =>
+{
+    opciones.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "PruebaTecnica.Api.xml"));
+});
 
 // Errores en formato ProblemDetails (RFC 9457), incluidos los de validacion automatica.
 builder.Services.AddProblemDetails();
