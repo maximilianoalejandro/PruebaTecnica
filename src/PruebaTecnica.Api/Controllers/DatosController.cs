@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using PruebaTecnica.Api.Data;
 using PruebaTecnica.Api.Dtos;
+using PruebaTecnica.Api.Notificaciones;
 
 namespace PruebaTecnica.Api.Controllers;
 
@@ -9,7 +11,9 @@ namespace PruebaTecnica.Api.Controllers;
 [ApiController]
 [Route("api/datos")]
 [Produces("application/json")]
-public sealed class DatosController(IDatosRepository repositorio) : ControllerBase
+public sealed class DatosController(
+    IDatosRepository repositorio,
+    IOptions<NotificacionesOptions> notificaciones) : ControllerBase
 {
     /// <summary>Cantidad fija de registros por pagina.</summary>
     private const int TamanoPagina = 20;
@@ -73,6 +77,8 @@ public sealed class DatosController(IDatosRepository repositorio) : ControllerBa
 
     /// <summary>Crea un dato.</summary>
     /// <remarks>
+    /// Si el peso es mayor que 100,64, ademas se envia un aviso a RabbitMQ y se crea un ticket en
+    /// Zendesk, en segundo plano: si alguno no esta disponible, se reintenta y la respuesta no cambia.
     /// El codigo se guarda sin espacios sobrantes y en mayusculas. La respuesta incluye el
     /// ID generado por la secuencia y el encabezado <c>Location</c> con la direccion del dato.
     /// </remarks>
@@ -90,7 +96,13 @@ public sealed class DatosController(IDatosRepository repositorio) : ControllerBa
     public async Task<ActionResult<DatoResponse>> Crear(
         [FromBody] CrearDatoRequest peticion, CancellationToken ct)
     {
-        var id = await repositorio.InsertarAsync(peticion.ANuevoDato(), ct);
+        var nuevo = peticion.ANuevoDato();
+
+        // Peso especial: estrictamente mayor que el umbral (100,64), comparado como decimal.
+        // El aviso a RabbitMQ y Zendesk no se envia aqui: se anota junto con el dato y lo
+        // envia un servicio en segundo plano, asi que este endpoint no depende de ellos.
+        var notificar = nuevo.Peso > notificaciones.Value.UmbralPeso;
+        var id = await repositorio.InsertarAsync(nuevo, notificar, ct);
 
         // Se vuelve a leer para responder con lo que quedo guardado (por ejemplo, la fecha
         // con la precision de la columna), no con lo que llego en la peticion.

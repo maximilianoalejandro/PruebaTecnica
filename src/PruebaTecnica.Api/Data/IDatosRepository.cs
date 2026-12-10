@@ -1,4 +1,4 @@
-﻿using PruebaTecnica.Api.Models;
+using PruebaTecnica.Api.Models;
 
 namespace PruebaTecnica.Api.Data;
 
@@ -21,7 +21,13 @@ public interface IDatosRepository
     /// Inserta un dato y devuelve el ID que le asigno la secuencia. Lanza OracleException
     /// con el numero 1 (ORA-00001) si el codigo y la secuencia ya existen.
     /// </summary>
-    Task<long> InsertarAsync(NuevoDato dato, CancellationToken ct);
+    /// <param name="dato">Datos a guardar.</param>
+    /// <param name="notificar">
+    /// Si es true, anota en la tabla outbox las notificaciones del dato (RabbitMQ y Zendesk)
+    /// en la misma transaccion: o se guardan las dos cosas, o ninguna.
+    /// </param>
+    /// <param name="ct">Cancela la operacion.</param>
+    Task<long> InsertarAsync(NuevoDato dato, bool notificar, CancellationToken ct);
 
     /// <summary>
     /// Cambia solo la descripcion (null la borra). Lanza OracleException con el numero

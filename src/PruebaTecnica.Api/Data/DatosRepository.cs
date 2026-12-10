@@ -2,6 +2,7 @@ using System.Data;
 using Oracle.ManagedDataAccess.Client;
 using Oracle.ManagedDataAccess.Types;
 using PruebaTecnica.Api.Models;
+using static PruebaTecnica.Api.Data.ComandoOracle;
 
 namespace PruebaTecnica.Api.Data;
 
@@ -61,25 +62,40 @@ public sealed class DatosRepository : IDatosRepository
     }
 
     /// <inheritdoc />
-    public async Task<long> InsertarAsync(NuevoDato dato, CancellationToken ct)
+    public async Task<long> InsertarAsync(NuevoDato dato, bool notificar, CancellationToken ct)
     {
         await using var conexion = new OracleConnection(_connectionString);
         await conexion.OpenAsync(ct);
 
-        await using var comando = Preparar(conexion, "PKG_DATOS.SP_INSERTAR");
-        comando.Parameters.Add("p_codigo", OracleDbType.Varchar2, dato.Codigo, ParameterDirection.Input);
-        comando.Parameters.Add("p_secuencia", OracleDbType.Int32, dato.Secuencia, ParameterDirection.Input);
-        comando.Parameters.Add("p_fecha_recepcion", OracleDbType.TimeStamp, dato.FechaRecepcion, ParameterDirection.Input);
-        comando.Parameters.Add("p_peso", OracleDbType.Decimal, dato.Peso, ParameterDirection.Input);
-        comando.Parameters.Add("p_descripcion", OracleDbType.Varchar2,
-            (object?)dato.Descripcion ?? DBNull.Value, ParameterDirection.Input);
-        var id = comando.Parameters.Add("p_id", OracleDbType.Decimal, ParameterDirection.Output);
+        // Una sola transaccion: el dato y sus notificaciones se confirman juntos. Si algo falla
+        // (por ejemplo, un codigo y secuencia repetidos), al salir sin Commit se deshace todo.
+        await using var transaccion = await conexion.BeginTransactionAsync(ct);
 
-        // Sin una transaccion abierta, ODP.NET confirma (COMMIT) al terminar el procedimiento.
-        await comando.ExecuteNonQueryAsync(ct);
-        return ((OracleDecimal)id.Value).ToInt64();
+        long id;
+        await using (var comando = Preparar(conexion, "PKG_DATOS.SP_INSERTAR"))
+        {
+            comando.Parameters.Add("p_codigo", OracleDbType.Varchar2, dato.Codigo, ParameterDirection.Input);
+            comando.Parameters.Add("p_secuencia", OracleDbType.Int32, dato.Secuencia, ParameterDirection.Input);
+            comando.Parameters.Add("p_fecha_recepcion", OracleDbType.TimeStamp, dato.FechaRecepcion, ParameterDirection.Input);
+            comando.Parameters.Add("p_peso", OracleDbType.Decimal, dato.Peso, ParameterDirection.Input);
+            comando.Parameters.Add("p_descripcion", OracleDbType.Varchar2,
+                (object?)dato.Descripcion ?? DBNull.Value, ParameterDirection.Input);
+            var salida = comando.Parameters.Add("p_id", OracleDbType.Decimal, ParameterDirection.Output);
+
+            await comando.ExecuteNonQueryAsync(ct);
+            id = ((OracleDecimal)salida.Value).ToInt64();
+        }
+
+        if (notificar)
+        {
+            await using var encolar = Preparar(conexion, "PKG_NOTIFICACIONES.SP_ENCOLAR");
+            encolar.Parameters.Add("p_dato_id", OracleDbType.Int64, id, ParameterDirection.Input);
+            await encolar.ExecuteNonQueryAsync(ct);
+        }
+
+        await transaccion.CommitAsync(ct);
+        return id;
     }
-
     /// <inheritdoc />
     public async Task ActualizarDescripcionAsync(long id, string? descripcion, CancellationToken ct)
     {
@@ -104,16 +120,6 @@ public sealed class DatosRepository : IDatosRepository
         comando.Parameters.Add("p_id", OracleDbType.Int64, id, ParameterDirection.Input);
 
         await comando.ExecuteNonQueryAsync(ct);
-    }
-
-    /// <summary>Crea un comando que invoca un procedimiento almacenado con parametros por nombre.</summary>
-    private static OracleCommand Preparar(OracleConnection conexion, string procedimiento)
-    {
-        var comando = conexion.CreateCommand();
-        comando.CommandText = procedimiento;
-        comando.CommandType = CommandType.StoredProcedure;
-        comando.BindByName = true; // los parametros se asocian por nombre, no por posicion
-        return comando;
     }
 
     private static Dato Mapear(OracleDataReader r) => new(
