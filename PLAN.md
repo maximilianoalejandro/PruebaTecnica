@@ -42,7 +42,7 @@ README.md                    entregable (fase 7)
 | Fase | Contenido | Tareas del enunciado | Estado |
 |---|---|---|---|
 | 0 | Repositorio, solución, proyectos y plan | — | Hecha |
-| 1 | Diagnóstico y corrección de `SP_LISTAR`, con mediciones antes y después | 2 | Pendiente |
+| 1 | Diagnóstico y corrección de `SP_LISTAR`, con mediciones antes y después | 2 | Hecha |
 | 2 | `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` | 3, 8 | Pendiente |
 | 3 | API: CRUD, paginación, actualización restringida, validaciones, códigos HTTP y ProblemDetails | 1, 3, 4, 8, 9 | Pendiente |
 | 4 | Notificación de pesos especiales: outbox, RabbitMQ y Zendesk idempotente por `external_id` | 7 | Pendiente |
@@ -72,8 +72,8 @@ Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 3. Confirmar que el entorno sigue arriba: `docker compose ps` en la carpeta `prueba-tecnica` (los tres servicios en `healthy`).
 
 ### Pendientes inmediatos
-- **GitHub:** el usuario creará un repositorio **privado y vacío** (sin README, `.gitignore` ni licencia) y enviará la URL. Entonces: configurar `origin`, mostrar qué se sube y hacer push. Después, un push al cerrar cada fase.
-- **Fase 1:** preparar `sql/00_diagnostico.sql` para que el usuario lo ejecute en SQL Developer (conexión `PruebaTecnica`). Debe medir el tiempo de recorrer todo el cursor de `SP_LISTAR`, cuántas veces se ejecuta la consulta de `FN_TOTAL_POR_CODIGO` y el plan real con y sin filtro (`DBMS_XPLAN.DISPLAY_CURSOR`). Los resultados son el "antes" del README.
+- **Fase 2:** escribir `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` (scripts en `sql/`, ejecutados por el usuario en SQL Developer). Medir la paginación y decidir entonces si hace falta un índice sobre `FECHARECEPCION`.
+- Repositorio publicado en `https://github.com/maximilianoalejandro/PruebaTecnica` (privado). Push al cerrar cada fase.
 
 ### Forma de trabajo acordada
 - Responder en español y explicar paso a paso: el usuario quiere entender cada pieza para poder defenderla en la entrevista. Viene de SQL Server y .NET; conviene comparar con T-SQL cuando ayude.
@@ -84,3 +84,5 @@ Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 
 ## Registro de avance
 - Fase 0: repositorio creado, `global.json` con .NET 8, solución con `PruebaTecnica.Api` (plantilla webapi con controladores y Swashbuckle) y `PruebaTecnica.Tests` (xUnit). Se quitó el ejemplo WeatherForecast.
+- Fase 1, mediciones "antes" (`sql/00_diagnostico.sql`, ejecutado por el usuario): `SP_LISTAR` sin filtro 2,19 / 2,51 / 2,37 s (media 2,36 s) para 100.000 filas; con filtro `COD-00100` 0,02 s para 20 filas. `FN_TOTAL_POR_CODIGO` se ejecuta 100.000 veces por recorrido (~2 buffers cada una). Plan sin filtro: full scan 0,03 s / 955 buffers, total 2,07 s / 206K buffers, `SORT ORDER BY` 13M en memoria. Plan con filtro: full scan de 955 buffers para 20 filas, `filter(UPPER(TRIM(CODIGO))=...)`, estima 1000 filas. Códigos no normalizados: 0. Índices: `PK_DATOS(ID)`, `UX_DATOS_COD_SEC(CODIGO, SECUENCIA)`, ninguno sobre `FECHARECEPCION`. Para leer `V$SQL` el usuario ejecutó `GRANT SELECT_CATALOG_ROLE TO prueba` como SYSTEM en FREEPDB1 (solo local, no va en los scripts de entrega).
+- Fase 1 hecha: `sql/01_corregir_sp_listar.sql` (`SP_LISTAR` con `COUNT(*) OVER (PARTITION BY CODIGO)`, filtro normalizando solo el parámetro con dos `OPEN` separados, orden `FECHARECEPCION DESC, ID DESC`; `FN_TOTAL_POR_CODIGO` sin cambios). Mediciones "después" (`sql/02_medicion_despues.sql`): sin filtro 0,39 / 0,25 / 0,22 s (media 0,29 s, antes 2,36 s, ~8x), 955 buffers (antes 206K), 0 llamadas a la función; con filtro <0,01 s, 3 buffers (antes 995), `INDEX RANGE SCAN` sobre `UX_DATOS_COD_SEC`, estimación 20 = real. Verificado: 100.000 filas, 0 totales distintos de `FN_TOTAL_POR_CODIGO`, 0 filas fuera de orden, filtro con `'  cod-00100 '` devuelve las mismas 20 filas. Sin índice sobre `FECHARECEPCION` por ahora (el sort de 100.000 filas tarda 0,19 s en memoria).
