@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi.Models;
 using PruebaTecnica.Api.Data;
 using PruebaTecnica.Api.Errors;
 using PruebaTecnica.Api.Notificaciones;
@@ -14,6 +15,13 @@ builder.Services.AddEndpointsApiExplorer();
 // (GenerateDocumentationFile en el .csproj) y queda junto al ejecutable.
 builder.Services.AddSwaggerGen(opciones =>
 {
+    opciones.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Prueba tecnica - API de datos",
+        Version = "v1",
+        Description = "CRUD sobre la tabla DATOS (Oracle, PKG_DATOS), listado paginado de a 20 " +
+                      "y notificacion de pesos especiales a RabbitMQ y Zendesk."
+    });
     opciones.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "PruebaTecnica.Api.xml"));
 });
 
@@ -59,11 +67,13 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+// Documento OpenAPI en /swagger/v1/swagger.json e interfaz en /swagger, en cualquier entorno:
+// el enunciado pide que esten disponibles al ejecutar la API.
+app.UseSwagger();
+app.UseSwaggerUI(opciones => opciones.DocumentTitle = "Prueba tecnica - API de datos");
+
+// La raiz lleva a la interfaz, para no tener que recordar la ruta.
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 app.MapControllers();
 
