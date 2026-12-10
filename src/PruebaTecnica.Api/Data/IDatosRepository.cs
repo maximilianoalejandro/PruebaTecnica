@@ -16,4 +16,19 @@ public interface IDatosRepository
     /// <param name="tamano">Filas por pagina, mayor que 0.</param>
     /// <param name="ct">Cancela la consulta.</param>
     Task<ResultadoPagina> ListarPaginadoAsync(int pagina, int tamano, CancellationToken ct);
+
+    /// <summary>
+    /// Inserta un dato y devuelve el ID que le asigno la secuencia. Lanza OracleException
+    /// con el numero 1 (ORA-00001) si el codigo y la secuencia ya existen.
+    /// </summary>
+    Task<long> InsertarAsync(NuevoDato dato, CancellationToken ct);
+
+    /// <summary>
+    /// Cambia solo la descripcion (null la borra). Lanza OracleException con el numero
+    /// 20001 si el ID no existe.
+    /// </summary>
+    Task ActualizarDescripcionAsync(long id, string? descripcion, CancellationToken ct);
+
+    /// <summary>Elimina el dato. Lanza OracleException con el numero 20001 si el ID no existe.</summary>
+    Task EliminarAsync(long id, CancellationToken ct);
 }
