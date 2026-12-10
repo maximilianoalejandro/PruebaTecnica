@@ -26,6 +26,9 @@ Archivo de seguimiento interno. Resume el enunciado, las decisiones tomadas y el
 - Página fuera de rango: 200 con la lista vacía y los totales.
 - `PATCH` sin `descripcion`: 400. `descripcion: null`: borra la descripción. Cualquier otro campo: 400 y no llega a la base.
 - Umbral de notificación: `Peso > 100.64` estricto, comparado como `decimal`.
+- `SP_LISTAR` usa dos `OPEN` separados (con y sin filtro) en vez de `(p IS NULL OR col = p)`: con el `OR` Oracle prepara un único plan para ambos casos y suele no usar el índice por `CODIGO`. El comportamiento para quien llama es el mismo que el original (NULL = todos). Diferencia menor: un código de solo espacios ahora equivale a "sin filtro" (TRIM lo deja NULL); la API lo rechaza antes. Justificar en el README.
+- `SP_LISTAR_PAGINADO` corta la página primero y calcula `TOTAL_CODIGO` solo para esas filas (subconsulta con el índice), porque `COUNT(*) OVER` antes del corte se calcularía sobre las 100.000 filas en cada petición. El total de registros sale de un `COUNT(*)` aparte (`p_total`).
+- `SP_ACTUALIZAR_DESCRIPCION` no lo pide el enunciado; se agregó porque `SP_ACTUALIZAR` reescribe las 5 columnas. Usarlo desde la API exigiría leer y reenviar los otros 4 valores: dos consultas y una condición de carrera (se pisaría un cambio concurrente). Con un `UPDATE` que solo toca `DESCRIPCION` ningún otro campo puede cambiar desde la base. Justificar en el README.
 
 ## Estructura
 ```
@@ -43,7 +46,7 @@ README.md                    entregable (fase 7)
 |---|---|---|---|
 | 0 | Repositorio, solución, proyectos y plan | — | Hecha |
 | 1 | Diagnóstico y corrección de `SP_LISTAR`, con mediciones antes y después | 2 | Hecha |
-| 2 | `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` | 3, 8 | Pendiente |
+| 2 | `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` | 3, 8 | Hecha |
 | 3 | API: CRUD, paginación, actualización restringida, validaciones, códigos HTTP y ProblemDetails | 1, 3, 4, 8, 9 | Pendiente |
 | 4 | Notificación de pesos especiales: outbox, RabbitMQ y Zendesk idempotente por `external_id` | 7 | Pendiente |
 | 5 | Comentarios XML, OpenAPI y Swagger UI con todos los códigos declarados | 5, 6 | Pendiente |
@@ -72,8 +75,8 @@ Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 3. Confirmar que el entorno sigue arriba: `docker compose ps` en la carpeta `prueba-tecnica` (los tres servicios en `healthy`).
 
 ### Pendientes inmediatos
-- **Fase 2:** escribir `SP_LISTAR_PAGINADO` y `SP_ACTUALIZAR_DESCRIPCION` (scripts en `sql/`, ejecutados por el usuario en SQL Developer). Medir la paginación y decidir entonces si hace falta un índice sobre `FECHARECEPCION`.
-- Repositorio publicado en `https://github.com/maximilianoalejandro/PruebaTecnica` (privado). Push al cerrar cada fase.
+- **Fase 3:** API en .NET: CRUD, listado paginado (20 por página, solo recibe el número de página), actualización restringida a `Descripcion`, validaciones, códigos HTTP y ProblemDetails. Usa `PKG_DATOS` con ODP.NET (ADO.NET). Cadena de conexión y demás datos desde configuración.
+- Repositorio: `https://github.com/maximilianoalejandro/PruebaTecnica` (privado). Push al cerrar cada fase.
 
 ### Forma de trabajo acordada
 - Responder en español y explicar paso a paso: el usuario quiere entender cada pieza para poder defenderla en la entrevista. Viene de SQL Server y .NET; conviene comparar con T-SQL cuando ayude.
@@ -86,3 +89,4 @@ Todos en formato ProblemDetails (RFC 9457) y declarados en OpenAPI.
 - Fase 0: repositorio creado, `global.json` con .NET 8, solución con `PruebaTecnica.Api` (plantilla webapi con controladores y Swashbuckle) y `PruebaTecnica.Tests` (xUnit). Se quitó el ejemplo WeatherForecast.
 - Fase 1, mediciones "antes" (`sql/00_diagnostico.sql`, ejecutado por el usuario): `SP_LISTAR` sin filtro 2,19 / 2,51 / 2,37 s (media 2,36 s) para 100.000 filas; con filtro `COD-00100` 0,02 s para 20 filas. `FN_TOTAL_POR_CODIGO` se ejecuta 100.000 veces por recorrido (~2 buffers cada una). Plan sin filtro: full scan 0,03 s / 955 buffers, total 2,07 s / 206K buffers, `SORT ORDER BY` 13M en memoria. Plan con filtro: full scan de 955 buffers para 20 filas, `filter(UPPER(TRIM(CODIGO))=...)`, estima 1000 filas. Códigos no normalizados: 0. Índices: `PK_DATOS(ID)`, `UX_DATOS_COD_SEC(CODIGO, SECUENCIA)`, ninguno sobre `FECHARECEPCION`. Para leer `V$SQL` el usuario ejecutó `GRANT SELECT_CATALOG_ROLE TO prueba` como SYSTEM en FREEPDB1 (solo local, no va en los scripts de entrega).
 - Fase 1 hecha: `sql/01_corregir_sp_listar.sql` (`SP_LISTAR` con `COUNT(*) OVER (PARTITION BY CODIGO)`, filtro normalizando solo el parámetro con dos `OPEN` separados, orden `FECHARECEPCION DESC, ID DESC`; `FN_TOTAL_POR_CODIGO` sin cambios). Mediciones "después" (`sql/02_medicion_despues.sql`): sin filtro 0,39 / 0,25 / 0,22 s (media 0,29 s, antes 2,36 s, ~8x), 955 buffers (antes 206K), 0 llamadas a la función; con filtro <0,01 s, 3 buffers (antes 995), `INDEX RANGE SCAN` sobre `UX_DATOS_COD_SEC`, estimación 20 = real. Verificado: 100.000 filas, 0 totales distintos de `FN_TOTAL_POR_CODIGO`, 0 filas fuera de orden, filtro con `'  cod-00100 '` devuelve las mismas 20 filas. Sin índice sobre `FECHARECEPCION` por ahora (el sort de 100.000 filas tarda 0,19 s en memoria).
+- Fase 2 hecha: `sql/03_paginado_y_descripcion.sql` (spec y body completos de `PKG_DATOS`; reemplaza a `01_corregir_sp_listar.sql`) y `sql/04_medicion_fase2.sql`. Verificado: páginas 1, 2, 2500 y 5000 idénticas a las filas de `SP_LISTAR` (ID y `TOTAL_CODIGO`), total 100.000, página 5001 vacía; `SP_ACTUALIZAR_DESCRIPCION` con texto, con NULL, ID inexistente (-20001), 321 caracteres (ORA-12899) y otras columnas intactas. Tiempos por página: 1 = 0,02-0,03 s; 2500 = 0,13-0,18 s; 5000 = 0,24-0,29 s. Plan: `WINDOW SORT PUSHED RANK` (top-N en memoria, 12 KB en página 1), `TOTAL_CODIGO` con 20 `INDEX RANGE SCAN` (22 buffers), total con `INDEX FAST FULL SCAN` de `PK_DATOS` (250 buffers, 0,01 s). Decisión: NO crear índice sobre `FECHARECEPCION` (página 1 ya en 0,02 s; un índice encarece cada escritura para mejorar solo las páginas profundas). Mejora posible para el README: índice `(FECHARECEPCION DESC, ID DESC)` o paginación por cursor (keyset) si la tabla crece.
