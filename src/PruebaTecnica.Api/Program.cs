@@ -1,24 +1,28 @@
+﻿using PruebaTecnica.Api.Data;
+using PruebaTecnica.Api.Errors;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Errores en formato ProblemDetails (RFC 9457), incluidos los de validacion automatica.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ManejadorExcepciones>();
+
+// Una instancia por peticion; la conexion a Oracle se abre y cierra dentro de cada llamada.
+builder.Services.AddScoped<IDatosRepository, DatosRepository>();
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
 
 app.MapControllers();
 
