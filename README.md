@@ -71,6 +71,21 @@ La API queda en `http://localhost:5271`. La raíz redirige a Swagger UI.
 
 Swagger está disponible en cualquier entorno, no solo en Development. Sin `--launch-profile`, .NET usa el puerto 5000 (`http://localhost:5000/swagger`).
 
+### Pruebas
+
+```bash
+dotnet test
+```
+
+Son pruebas unitarias con xUnit en `tests/PruebaTecnica.Tests` (19 casos). No necesitan Oracle, RabbitMQ ni Zendesk: usan dobles de prueba escritos a mano, en memoria.
+
+| Archivo | Qué prueba |
+|---|---|
+| `ValidacionesTests.cs` | Peso con más de 4 decimales o negativo rechazado; normalización del código y de la descripción vacía; el `PATCH` rechaza cualquier campo distinto de `descripcion`, exige el campo y acepta `null`. |
+| `NotificacionesTests.cs` | El `POST` notifica solo si el peso supera 100,64 (100,64 no, 100,6401 sí). El `ProcesadorOutbox` envía cada destino a su cliente, registra el fallo de uno sin bloquear al otro y descarta la notificación si el dato ya no existe. |
+
+`ProcesadorOutbox.ProcesarLoteAsync` es `internal`, visible para el proyecto de pruebas con `InternalsVisibleTo`, para probar un lote sin esperar al temporizador.
+
 ### Ejecutar con Docker (opcional)
 
 El `Dockerfile` compila con `dotnet/sdk:8.0` y ejecuta con `dotnet/aspnet:8.0`, con un usuario sin privilegios. Dentro del contenedor, la API escucha en el puerto 8080.
@@ -359,10 +374,7 @@ Los errores de Oracle se traducen en un único `IExceptionHandler` (`Errors/Mane
 
 ## Pendiente
 
-- **Pruebas automatizadas.** El proyecto `tests/PruebaTecnica.Tests` (xUnit) está creado pero sin pruebas. Todo se probó manualmente contra el entorno real. Habría agregado:
-  - pruebas unitarias de las validaciones de `CrearDatoRequest` y `ActualizarDescripcionRequest`, y del umbral de peso;
-  - pruebas del `ProcesadorOutbox` con dobles de `IOutboxRepository`, `IPublicadorRabbitMq` e `IClienteZendesk` (envío, fallo y reintento, dato borrado);
-  - pruebas de integración de los endpoints con `WebApplicationFactory` contra el entorno de Docker.
+- **Pruebas de integración.** Las pruebas actuales son unitarias. Faltan pruebas de los endpoints completos con `WebApplicationFactory` contra el entorno de Docker, que cubrirían también el mapeo de `ORA-20001` y `ORA-00001` a 404 y 409. Ese mapeo no tiene prueba unitaria porque `OracleException` no tiene un constructor público; se probó manualmente contra la base.
 - **Paginación profunda.** Si la tabla creciera mucho, la paginación por cursor (*keyset*: "las 20 filas anteriores a esta fecha e ID") evitaría el coste de `OFFSET`, con un índice sobre `(FECHARECEPCION DESC, ID DESC)`.
 - **Varias instancias de la API.** `SP_TOMAR_PENDIENTES` asume un único servicio de envío. Con varias instancias habría que reservar las filas con `SELECT ... FOR UPDATE SKIP LOCKED` para que dos instancias no envíen la misma notificación.
 - **Límite de reintentos.** Hoy se reintenta sin fin. En producción convendría un máximo, con alerta y un estado para revisión manual.

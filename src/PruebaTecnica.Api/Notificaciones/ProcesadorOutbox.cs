@@ -51,7 +51,11 @@ public sealed class ProcesadorOutbox(
         }
     }
 
-    private async Task<int> ProcesarLoteAsync(CancellationToken ct)
+    /// <summary>
+    /// Procesa un lote de pendientes y devuelve cuantas habia. Es internal (y no private)
+    /// solo para que las pruebas puedan llamarlo sin esperar al temporizador.
+    /// </summary>
+    internal async Task<int> ProcesarLoteAsync(CancellationToken ct)
     {
         var pendientes = await outbox.TomarPendientesAsync(_opciones.LoteMaximo, ct);
         foreach (var notificacion in pendientes)

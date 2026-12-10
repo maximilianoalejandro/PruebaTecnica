@@ -14,4 +14,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Permite a las pruebas llamar a miembros internal (ProcesadorOutbox.ProcesarLoteAsync). -->
+    <InternalsVisibleTo Include="PruebaTecnica.Tests" />
+  </ItemGroup>
+
 </Project>
