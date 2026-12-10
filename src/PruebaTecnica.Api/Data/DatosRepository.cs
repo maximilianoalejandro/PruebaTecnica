@@ -1,5 +1,6 @@
 using System.Data;
 using Oracle.ManagedDataAccess.Client;
+using Oracle.ManagedDataAccess.Types;
 using PruebaTecnica.Api.Models;
 
 namespace PruebaTecnica.Api.Data;
@@ -39,6 +40,42 @@ public sealed class DatosRepository : IDatosRepository
         return await lector.ReadAsync(ct) ? Mapear(lector) : null;
     }
 
+    /// <inheritdoc />
+    public async Task<ResultadoPagina> ListarPaginadoAsync(int pagina, int tamano, CancellationToken ct)
+    {
+        await using var conexion = new OracleConnection(_connectionString);
+        await conexion.OpenAsync(ct);
+
+        await using var comando = conexion.CreateCommand();
+        comando.CommandText = "PKG_DATOS.SP_LISTAR_PAGINADO";
+        comando.CommandType = CommandType.StoredProcedure;
+        comando.BindByName = true;
+        comando.Parameters.Add("p_pagina", OracleDbType.Int32, pagina, ParameterDirection.Input);
+        comando.Parameters.Add("p_tamano", OracleDbType.Int32, tamano, ParameterDirection.Input);
+        var total = comando.Parameters.Add("p_total", OracleDbType.Decimal, ParameterDirection.Output);
+        comando.Parameters.Add("p_cursor", OracleDbType.RefCursor, ParameterDirection.Output);
+
+        var items = new List<DatoListado>(tamano);
+        await using (var lector = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await lector.ReadAsync(ct))
+                items.Add(MapearListado(lector));
+        }
+
+        // El total es un parametro de salida escalar: se lee despues de ejecutar.
+        return new ResultadoPagina(items, ((OracleDecimal)total.Value).ToInt64());
+    }
+
+    private static DatoListado MapearListado(OracleDataReader r) => new(
+        Id: r.GetInt64(r.GetOrdinal("ID")),
+        Codigo: r.GetString(r.GetOrdinal("CODIGO")),
+        Secuencia: r.GetInt32(r.GetOrdinal("SECUENCIA")),
+        FechaRecepcion: r.GetDateTime(r.GetOrdinal("FECHARECEPCION")),
+        Peso: r.GetDecimal(r.GetOrdinal("PESO")),
+        Descripcion: r.IsDBNull(r.GetOrdinal("DESCRIPCION"))
+            ? null
+            : r.GetString(r.GetOrdinal("DESCRIPCION")),
+        TotalCodigo: r.GetInt64(r.GetOrdinal("TOTAL_CODIGO")));
     private static Dato Mapear(OracleDataReader r) => new(
         Id: r.GetInt64(r.GetOrdinal("ID")),
         Codigo: r.GetString(r.GetOrdinal("CODIGO")),
